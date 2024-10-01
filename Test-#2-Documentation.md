@@ -68,7 +68,9 @@ mkdir solenopsis_genome_index
 ln -s $(readlink -e /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome*) solenopsis_genome_index
 ```
 Trimmed fastq files:
-`ln -s $(readlink -e ../2_skewer/*-trimmed.fastq) .`
+```
+ln -s $(readlink -e ../2_skewer/*-trimmed.fastq) .
+```
 ##### Step 2: Run BWA and samtools flagstat
 To make things easy for myself I simply run the flagstat immediately after bwa is done since it runs quickly leaving minimal downtime between bwa runs without adding much code.
 ```
@@ -135,6 +137,29 @@ ln -s /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_ge
 ```
 ##### Step 2: Calling variants with GATK
 ```
+for file in *sorted.RG.bam
+do
+        basename=$(echo "$file" | sed 's/_sorted.RG.bam//')
 
+        /pickett_shared/software/gatk-4.2.6.1/gatk \
+                --java-options "-Xmx4G" \
+                HaplotypeCaller \
+                -R solenopsis_invicta_genome.fa.gz \
+                -I $file \
+                -O ${basename}_NC_052664.1.vcf \
+                -bamout ${basename}_sorted_NC_052664.1.RG.realigned.bam \
+                -L NC_052664.1
+done
 ```
+##### Step 3: Looking at one SNP
+| #CHROM | POS | ID | REF | ALT | QUAL | FILTER | INFO | FORMAT | SRR6922141_1-trimmed |
+|--------|-----|----|-----|-----|------|--------|------|--------|----------------------|
+| NC_052664.1 | 16784 | . | C | G | 166.14 | . | AC=2;AF=1.00;AN=2;DP=4;ExcessHet=0.0000;FS=0.000;MLEAC=2;MLEAF=1.00;MQ=24.00;QD=25.36;SOR=3.258 | GT:AD:DP:GQ:PL | 1/1:0,4:4:12:180,12,0 |
+
+##### Step 4: Looking at one INDEL
+| #CHROM | POS | ID | REF | ALT | QUAL | FILTER | INFO | FORMAT | SRR6922141_1-trimmed |
+|--------|-----|----|-----|-----|------|--------|------|--------|----------------------|
+| NC_052664.1 | 892827 | . | TTGA | T | 78.28 | . | AC=2;AF=1.00;AN=2;DP=2;ExcessHet=0.0000;FS=0.000;MLEAC=1;MLEAF=0.500;MQ=60.00;QD=28.08;SOR=2.303 | GT:AD:DP:GQ:PL | 1/1:0,2:2:6:90,6,0 |
+
+
 
