@@ -1,12 +1,17 @@
 # Test #2 Documentation
 ### FastQC
 ##### Step 1: Linking files to directory
+First set up a directory for the raw data
 ```
 mkdir raw_data
 cd raw_data
+```
+Then link the raw data to that directory
+```
 ln -s $(readlink -e /pickett_sphinx/teaching/EPP622_2024/test2/raw_data/*fastq) .
 ```
 ###### Step 1.5: Linking raw data into fastqc folder
+Make a fastqc folder and link the raw data to that
 ```
 mkdir 1_fastqc
 cd 1_fastqc
@@ -14,21 +19,26 @@ cd 1_fastqc
 ln -s $(readlink -e ../raw_data/*) .
 ```
 ##### Step 2: Running fastqc
+Load fastqc then run it on every file that ends in fastq
 ```
 spack load fastqc
 
-for files in *fastq
+for file in *fastq
 do
-        fastqc $files
+        fastqc $file
 done
 ```
 ###### Step 2.5: running multiqc
+>This step is not required but it is good for me to remember
+
+Load multiqc and run it on the current folder
 ```
 spack load py-multiqc
 multiqc .
 ```
 ### Skewer
 ##### Step 1: Link the data
+Make a new directory for skewer and link the raw data there
 ```
 mkdir 2_skewer
 cd 2_skewer
@@ -36,19 +46,23 @@ cd 2_skewer
 ln -s $(readlink -e ../raw_data/*) .
 ```
 ##### Step 2: Run skewer to trim data
+For all of the fastq files get the name of the file before the .fastq
+run skewer with the same paramaters as used in class
+output using the basename of the file
+>Skewer is a part of the local software so we do not use spack to load it
 ```
-for f in *fastq
+for file in *fastq
 do
-	BASE=$( basename $f | sed 's/.fastq//g')
-	echo $BASE
+	basename=$(echo $file | sed 's/.fastq//')
 
 	/sphinx_local/software/skewer/skewer \
 	-t 2 -l 95 -Q 30 \
 	-x AGATCGGAAGAGCGGTTCAGCAGGAATGCCGAGACCGATCTCGTATGCCGTCTTCTGCTTG \
-	$f -o $BASE 
+	$file -o $basename
 done
 ```
 ##### Step 3: Re-run fastqc on trimmed data
+Now re-run fastqc similarly to how we ran it earlier but this time only on the trimmed.fastq files
 ```
 for files in *trimmed.fastq
 do
@@ -56,9 +70,17 @@ do
 done
 ```
 ###### Step 3.5: Running multiqc
+>Again, not necessary but good for me to remember.
+
+Loading the multiqc and running it on this file. 
+> Note: running multiqc on filtered data can give more information if you include the untrimmed run of fastqc
 ```
 spack load py-multiqc
 multiqc .
+```
+##### Step 4: Count # of sequences in files
+```
+grep -c "^@SRR" *fastq
 ```
 ### BWA
 ##### Step 1: link the files
@@ -151,15 +173,96 @@ do
                 -L NC_052664.1
 done
 ```
-##### Step 3: Looking at one SNP
+##### Step 3: Counting SNPs
+```
+spack load bcftools
+
+for file in *vcf
+do
+        bcftools stats $file > ${file}.stats.txt
+        echo $file
+        grep "^SN" ${file}.stats.txt | grep "SNPs"
+        grep "^SN" ${file}.stats.txt | grep "indels"
+        echo ""
+done
+```
+##### Step 4: Looking at one SNP
+Finding only single SNPs
+```
+grep -v "^##" SRR6922141_1-trimmed_NC_052664.1.vcf | head -n 1 > SRR6922141_1-trimmed_NC_052664_snps.txt
+grep -v "^#" SRR6922141_1-trimmed_NC_052664.1.vcf \
+| awk '{if((length($4)==1)&&(length($5)==1)) print}' \
+>> SRR6922141_1-trimmed_NC_052664_snps.txt
+```
 | #CHROM | POS | ID | REF | ALT | QUAL | FILTER | INFO | FORMAT | SRR6922141_1-trimmed |
 |--------|-----|----|-----|-----|------|--------|------|--------|----------------------|
 | NC_052664.1 | 16784 | . | C | G | 166.14 | . | AC=2;AF=1.00;AN=2;DP=4;ExcessHet=0.0000;FS=0.000;MLEAC=2;MLEAF=1.00;MQ=24.00;QD=25.36;SOR=3.258 | GT:AD:DP:GQ:PL | 1/1:0,4:4:12:180,12,0 |
 
-##### Step 4: Looking at one INDEL
+##### Step 5: Looking at one INDEL
+Finding only indels
+```
+grep -v "^##" SRR6922141_1-trimmed_NC_052664.1.vcf | head -n 1 > SRR6922141_1-trimmed_NC_052664_indels.txt
+grep -v "^#" SRR6922141_1-trimmed_NC_052664.1.vcf \
+| awk '{if((length($4)>1)||(length($5)>1)) print}' \
+>> SRR6922141_1-trimmed_NC_052664_indels.txt
+```
 | #CHROM | POS | ID | REF | ALT | QUAL | FILTER | INFO | FORMAT | SRR6922141_1-trimmed |
 |--------|-----|----|-----|-----|------|--------|------|--------|----------------------|
 | NC_052664.1 | 892827 | . | TTGA | T | 78.28 | . | AC=2;AF=1.00;AN=2;DP=2;ExcessHet=0.0000;FS=0.000;MLEAC=1;MLEAF=0.500;MQ=60.00;QD=28.08;SOR=2.303 | GT:AD:DP:GQ:PL | 1/1:0,2:2:6:90,6,0 |
+
+> This part is not necessary for the test, but I thought it would be usefull for myself to leave it here.
+
+Make text files for each vcf to separate out the snps from the indels using a for loop
+take the basename of the file
+take the table header from the .vcf
+make a file with the header for the single snps
+grab all of the snps from the .vcf
+look for ones that only have single snps
+append those to the header file
+```
+for file in *1.vcf
+do
+        basename=$(echo "$file" | sed 's/.1.vcf//')
+
+        header=$(grep -v "^##" $file | head -n 1)
+
+        $header > ${basename}_snps.txt
+        grep -v "^#" $file \
+        | awk '{if((length($4)==1)&&(length($5)==1)) print}' \
+        >> ${basename}_snps.txt
+
+        $header > ${basename}_indels.txt
+        grep -v "^#" $file \
+        | awk '{if((length($4)>1)||(length($5)>1)) print}' \
+        >> ${basename}_indels.txt
+done
+```
+
+##### Step 6: Viewing SNP on IGV
+Making a new directory for the files I wanted to send to IGV
+Then soft linking all of the files I want to include
+```
+mkdir 5_IGV
+cd 5_IGV
+
+ln -s /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa .
+ln -s /pickett_sphinx/teaching/EPP622_2024/raw_data/genome/solenopsis_invicta_genome.fa.fai .
+ln -s ../4_gatk/SRR6922141*vcf .
+ln -s ../4_gatk/SRR6922141*bam .
+ln -s ../4_gatk/SRR6922141*bai .
+```
+
+Tarballing the files
+>Here I use * because I moved the files I wanted into a separate directory
+```
+tar -hczf igv_files.tar.gz *
+readlink -e ./igv_files.tar.gz
+```
+
+Opening new terminal on computer and downloading the zip file
+```
+scp areed37@sphinx.ag.utk.edu:/pickett_sphinx/teaching/EPP622_2024/test2/analysis/areed37/5_IGV/igv_files.tar.gz .
+```
 
 
 
