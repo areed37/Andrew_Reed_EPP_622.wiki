@@ -1,5 +1,10 @@
 # Test 3 Documentation
 ## Part 1: Option 1. I want to learn about nanopore and/or practice assembly.
+### Input read #
+Counting the number of input reads with grep
+```
+grep -c "^@" microcitrus_australasica_nanopore.4.fastq
+```
 ### FastQC
 ##### Step 1: linking files to directory
 First set up a directory for the raw data
