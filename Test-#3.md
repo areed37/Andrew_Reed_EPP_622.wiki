@@ -136,6 +136,7 @@ Run the script for compleasm
 ```
 sbatch compleasm.qsh
 ```
+We use viridiplantae here because our assembly is from a plant genome
 <compleasm.qsh>
 ```
 #!/bin/bash
@@ -160,4 +161,37 @@ compleasm \
  -t 10 \
  -l viridiplantae
 ```
+## Part 2: Option 2. I want to learn about structural variants and/or vcf files.
+### Sniffles
+##### Step 1: link in results from the lab
+Link in the minimap2 results to run sniffles, and the cutesv for comparison
+```
+ln -s /lustre/isaac/proj/UTK0318/dogwood_genome/analysis/areed37/2_minimap2/ 1_minimap2
+ln -s /lustre/isaac/proj/UTK0318/dogwood_genome/analysis/areed37/3_cutesv/
+```
+##### Step 2: Running sniffles
+Set up a script and run sniffles
+```
+sbatch sniffles.qsh
+```
+<sniffles.qsh>
+```
+#!/bin/bash
+#SBATCH -J sniffles
+#SBATCH --nodes=1
+#SBATCH --cpus-per-task=11
+#SBATCH -A ISAAC-UTK0318
+#SBATCH -p short
+#SBATCH -q short
+#SBATCH -t 03:00:00
+#SBATCH --mail-type=END
+#SBATCH --mail-user=areed37@vols.utk.edu
 
+eval "$(conda shell.bash hook)"
+conda activate sniffles
+
+sniffles \
+ -i CherBrave_Run1.bam \
+ -v CherBrave_Run1.sniffles.vcf \
+ --reference AppSpring_1.0.0_Hap1.Chr11.fasta
+```
