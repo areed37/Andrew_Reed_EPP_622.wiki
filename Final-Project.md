@@ -82,7 +82,51 @@ All of the samtools are very quick and easy to run so I just did all of it in th
 samtools flagstat ${outfile}_sorted.bam > ${outfile}_sorted.stats
 samtools index -@ 6 ${outfile}_sorted.bam
 ```
-### running cutesv for SVs
+### Running qualimap to look at coverage
+##### Step 1: running qualimap
+```
+mkdir bamstats
+```
+
+```
+#!/bin/bash
+#SBATCH -J qualimap
+#SBATCH --nodes=1
+#SBATCH --cpus-per-task=16
+#SBATCH -A ISAAC-UTK0318
+#SBATCH -p short
+#SBATCH -q short
+#SBATCH -t 03:00:00
+#SBATCH --array=1-12
+#SBATCH --mail-type=END,FAIL
+#SBATCH --mail-user=areed37@vols.utk.edu
+
+eval "$(conda shell.bash hook)"
+conda activate qualimap
+
+infile=$(ls *.bam | sed -n -e "${SLURM_ARRAY_TASK_ID} p")
+outfile=$(basename $infile | sed 's/.bam//')
+
+qualimap bamqc -bam $infile -outdir bamstats/$outfile -nt 15 --java-mem-size=32G
+```
+##### Step 2: Condense all of the stats into one file
+
+```
+bash showstats.sh > stat_summary.txt
+```
+
+<showstats.sh>
+```
+for folder in $(ls -d */)
+do
+        echo $folder
+        cat ${folder}genome_results.txt | grep "number of reads"
+        cat ${folder}genome_results.txt | grep "number of mapped reads"
+        cat ${folder}genome_results.txt | grep "coverage" | grep -v ">="
+done
+```
+
+### Running cutesv for SVs
 ##### Step 1: Running cuteSV
 ```
 #!/bin/bash
